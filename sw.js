@@ -1,5 +1,5 @@
 // عامل الخدمة: يجعل التطبيق يعمل دون إنترنت
-const CACHE = "wirdi-v11";
+const CACHE = "wirdi-v12";
 const ASSETS = [
   "./",
   "index.html",
@@ -7,6 +7,7 @@ const ASSETS = [
   "app.js",
   "data.js",
   "prayer.js",
+  "qibla.js",
   "manifest.webmanifest",
   "icons/icon.svg",
   "icons/icon-192.png",

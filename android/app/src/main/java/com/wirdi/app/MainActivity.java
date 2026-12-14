@@ -5,6 +5,11 @@ import android.app.Activity;
 import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.hardware.GeomagneticField;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.location.Address;
 import android.location.Geocoder;
 import android.location.Location;
@@ -14,6 +19,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.view.WindowManager;
@@ -80,10 +86,69 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        if (compassOn) registerCompass();
+    }
+
+    @Override
     protected void onPause() {
         super.onPause();
+        unregisterCompass();
         WirdiWidget.updateAll(this);
         PrayerAlarms.schedule(this);
+    }
+
+    // ———— بوصلة القبلة ————
+    // مستشعر الدوران (يدمج المغناطيس والتسارع والجيروسكوب) أدق وأثبت من المغناطيس وحده،
+    // ثم نصحّح بالانحراف المغناطيسي من نموذج الأرض داخل أندرويد (لا يحتاج إنترنت) لنحصل على الشمال الجغرافي.
+    private boolean compassOn;
+    private float declination;
+    private long lastCompassSent;
+    private int magAccuracy = -1;
+    private final float[] rot = new float[9], rot2 = new float[9], orient = new float[3];
+
+    private final SensorEventListener compass = new SensorEventListener() {
+        @Override
+        public void onSensorChanged(SensorEvent e) {
+            if (e.sensor.getType() == Sensor.TYPE_MAGNETIC_FIELD) { magAccuracy = e.accuracy; return; }
+            SensorManager.getRotationMatrixFromVector(rot, e.values);
+            SensorManager.getOrientation(rot, orient);
+            // الهاتف قائم: نأخذ الاتجاه الذي تنظر إليه الكاميرا الخلفية
+            if (Math.abs(Math.toDegrees(orient[1])) > 60) {
+                SensorManager.remapCoordinateSystem(rot, SensorManager.AXIS_X, SensorManager.AXIS_Z, rot2);
+                SensorManager.getOrientation(rot2, orient);
+            }
+            double heading = (Math.toDegrees(orient[0]) + declination + 720) % 360;
+            // values[4]: تقدير دقة الاتجاه بالراديان (إن وفّره الهاتف)
+            double accDeg = e.sensor.getType() == Sensor.TYPE_ROTATION_VECTOR && e.values.length > 4 && e.values[4] > 0
+                    ? Math.toDegrees(e.values[4]) : -1;
+            long now = SystemClock.uptimeMillis();
+            if (now - lastCompassSent < 60) return;
+            lastCompassSent = now;
+            int lvl = magAccuracy >= 0 ? magAccuracy : e.accuracy;
+            web.evaluateJavascript("onCompass(" + heading + "," + accDeg + "," + lvl + ")", null);
+        }
+
+        @Override
+        public void onAccuracyChanged(Sensor s, int accuracy) {
+            if (s.getType() == Sensor.TYPE_MAGNETIC_FIELD) magAccuracy = accuracy;
+        }
+    };
+
+    private void registerCompass() {
+        SensorManager sm = (SensorManager) getSystemService(SENSOR_SERVICE);
+        if (sm == null) return;
+        Sensor rv = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
+        if (rv == null) rv = sm.getDefaultSensor(Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR);
+        if (rv != null) sm.registerListener(compass, rv, SensorManager.SENSOR_DELAY_GAME);
+        Sensor mag = sm.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD);
+        if (mag != null) sm.registerListener(compass, mag, SensorManager.SENSOR_DELAY_NORMAL);
+    }
+
+    private void unregisterCompass() {
+        SensorManager sm = (SensorManager) getSystemService(SENSOR_SERVICE);
+        if (sm != null) sm.unregisterListener(compass);
     }
 
     // ———— تحديد الموقع لأوقات الصلاة ————
@@ -235,6 +300,24 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void requestLocation() {
             runOnUiThread(MainActivity.this::startLocate);
+        }
+
+        @JavascriptInterface
+        public void startCompass(double lat, double lng) {
+            declination = new GeomagneticField((float) lat, (float) lng, 0f, System.currentTimeMillis()).getDeclination();
+            runOnUiThread(() -> {
+                compassOn = true;
+                magAccuracy = -1;
+                registerCompass();
+            });
+        }
+
+        @JavascriptInterface
+        public void stopCompass() {
+            runOnUiThread(() -> {
+                compassOn = false;
+                unregisterCompass();
+            });
         }
 
         @JavascriptInterface

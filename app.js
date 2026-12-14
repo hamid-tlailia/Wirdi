@@ -20,6 +20,7 @@ const I = {
   dots: '<circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/>',
   flame: '<path d="M12 22c4 0 7-2.7 7-6.6 0-3.4-2.3-5.8-4.2-8.1-.5 1.8-1.4 3-2.8 3.6.4-3.1-.9-6.2-3.6-8.4C8.5 6.8 5 9.6 5 15.4 5 19.3 8 22 12 22z"/>',
   mosque: '<path d="M12 3c2.5 2 4.5 3.6 4.5 6.2V11h-9V9.2C7.5 6.6 9.5 5 12 3z"/><path d="M4 21V12h16v9"/><path d="M10 21v-3.5a2 2 0 0 1 4 0V21"/><path d="M3 21h18"/><path d="M12 1.5v1.5"/>',
+  kaaba: '<path d="M4 8.5L12 5l8 3.5v10L12 22l-8-3.5z"/><path d="M4 8.5L12 12l8-3.5M12 12v10"/><path d="M4 11.5l8 3.5 8-3.5"/>',
   pin: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
   sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z"/>',
 };
@@ -567,6 +568,7 @@ function setQuranPage(v) {
 /* ========= الصفحات المنبثقة ========= */
 let openSheet = null;
 function showSheet(sel) {
+  if (openSheet === "#qibla" && sel !== "#qibla") Qibla.stop();
   if (openSheet && openSheet !== sel) $(openSheet).hidden = true;
   openSheet = sel;
   $(sel).hidden = false;
@@ -576,6 +578,7 @@ function showSheet(sel) {
 function closeSheet(fromPop) {
   if (!openSheet) return;
   if (advancing) { clearTimeout(advancing); advancing = null; }
+  if (openSheet === "#qibla") Qibla.stop();
   $(openSheet).hidden = true;
   openSheet = null;
   cur = null;
@@ -680,6 +683,7 @@ function bind() {
     `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--gold-hi)"/><stop offset="1" style="stop-color:var(--gold)"/></linearGradient></defs></svg>`
   );
   $("#open-settings").innerHTML = icon("settings");
+  $("#open-qibla").innerHTML = icon("kaaba");
   $$("[data-close]").forEach((b) => {
     if (b.classList.contains("icon-btn")) b.innerHTML = icon("arrow", 2);
     b.addEventListener("click", () => closeSheet());
@@ -764,6 +768,8 @@ function bind() {
 
   // الإعدادات
   $("#open-settings").onclick = () => { showSheet("#settings"); renderSettings(); };
+  $("#open-qibla").onclick = () => { showSheet("#qibla"); Qibla.start(); };
+  $("#q-locate").onclick = () => { showSheet("#settings"); renderSettings(); locate(); };
   $("#prayer-card").onclick = () => { showSheet("#settings"); renderSettings(); if (pr()?.lat == null) setTimeout(() => $("#loc-btn").scrollIntoView({ block: "center" }), 50); };
   $("#loc-btn").onclick = locate;
   $("#method").onchange = (e) => {
