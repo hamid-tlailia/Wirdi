@@ -71,6 +71,7 @@ final class WirdiStore {
     // ———— الوقت: الصباح من الفجر إلى العصر، المساء من العصر إلى العشاء، الليل من العشاء إلى الفجر ————
     static final class TimeInfo {
         String period;   // morning | evening | night
+        Calendar wirdDay; // يوم الأوراد (يبدأ مع الفجر)
         String key;      // يوم الأوراد (يبدأ مع الفجر)
         long lastThird;  // بداية الثلث الأخير من الليل (في فترة الليل فقط)
     }
@@ -122,6 +123,7 @@ final class WirdiStore {
             long fajr = dayTimes(next)[0];
             ti.lastThird = fajr - (fajr - maghrib) / 3;
         }
+        ti.wirdDay = wirdDay;
         ti.key = String.format(Locale.US, "%04d-%02d-%02d",
                 wirdDay.get(Calendar.YEAR), wirdDay.get(Calendar.MONTH) + 1, wirdDay.get(Calendar.DAY_OF_MONTH));
         return ti;
@@ -219,6 +221,28 @@ final class WirdiStore {
 
     int quranPage() {
         return state.optInt("quranPage");
+    }
+
+    // ———— رمضان ————
+    JSONObject ramadanCfg() {
+        JSONObject s = state.optJSONObject("settings");
+        JSONObject r = s == null ? null : s.optJSONObject("ramadan");
+        return r == null ? new JSONObject() : r;
+    }
+
+    /** رقم اليوم في رمضان لهذا اليوم (التقويم الهجري أم القرى)، أو 0 خارج رمضان. في المعاينة: يوم المعاينة. */
+    int ramadanDay(Calendar day) {
+        JSONObject c = ramadanCfg();
+        if (c.optBoolean("preview")) return Math.max(1, Math.min(30, c.optInt("previewDay", 1)));
+        try {
+            android.icu.util.IslamicCalendar ic = new android.icu.util.IslamicCalendar();
+            ic.setCalculationType(android.icu.util.IslamicCalendar.CalculationType.ISLAMIC_UMALQURA);
+            ic.setTimeInMillis(day.getTimeInMillis() + 12 * 3600000L); // منتصف النهار لتجنّب حدود المنطقة الزمنية
+            return ic.get(android.icu.util.IslamicCalendar.MONTH) == android.icu.util.IslamicCalendar.RAMADAN
+                    ? ic.get(android.icu.util.IslamicCalendar.DAY_OF_MONTH) : 0;
+        } catch (Throwable e) {
+            return 0;
+        }
     }
 
     JSONObject prayerSettings() {

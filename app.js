@@ -161,6 +161,12 @@ let tab = tabFor(currentPeriod());
 
 function whereText(w) {
   const p = S.prog[w.id];
+  if (w.type === "khatma") {
+    const r = Ramadan.info(), pl = Ramadan.plan(r.year, r.day);
+    if (pl.finished) return { t: "ختمت القرآن — تقبّل الله", done: true };
+    if (p?.done) return { t: `أتممت ورد اليوم (${n(pl.today)} صفحة)`, done: true };
+    return { t: `${n(pl.today)} من ${n(pl.target)} صفحة · من صفحة ${n(pl.nextPage)}` };
+  }
   if (w.type === "quran") {
     if (p?.done) return { t: "أتممت ورد اليوم", done: true };
     return { t: `التالي: صفحة ${n(nextPage(1))} و${n(nextPage(2))}` };
@@ -185,6 +191,8 @@ function renderHome() {
   const per = ti.period;
   $("#greeting").textContent = per === "morning" ? "صباح الذكر والنور" : per === "evening" ? "مساء الطمأنينة" : "ليلة مباركة";
   renderNight(ti);
+  Ramadan.applyWirds();
+  Ramadan.renderCard();
   const pct = dayPercent();
   const doneCount = WIRDS.filter((w) => S.prog[w.id]?.done).length;
   $("#hero-sub").textContent =
@@ -387,6 +395,7 @@ function openWird(id) {
   const w = wirdById(id);
   if (!w) return;
   if (w.type === "quran") return openQuran();
+  if (w.type === "khatma") return Ramadan.open();
   cur = w;
   const p = P(w.id);
   if (p.done) { p.s = 0; p.c = 0; p.done = false; save(); } // إعادة الورد إن كان مكتملًا
@@ -609,6 +618,10 @@ function renderSettings() {
   $("#set-auto").checked = S.settings.auto;
   $("#set-wake").checked = S.settings.wake;
   $("#install-group").hidden = !!NATIVE;
+  const rc = Ramadan.cfg();
+  $("#set-rpreview").checked = rc.preview;
+  $("#rpreview-day").hidden = !rc.preview;
+  $("#rpreview-val").textContent = n(rc.previewDay);
   renderPrayerSettings();
   renderInstallHelp();
 }
@@ -769,6 +782,14 @@ function bind() {
   // الإعدادات
   $("#open-settings").onclick = () => { showSheet("#settings"); renderSettings(); };
   $("#open-qibla").onclick = () => { showSheet("#qibla"); Qibla.start(); };
+  $("#ramadan-card").onclick = () => Ramadan.open();
+  Ramadan.bind();
+  $("#set-rpreview").onchange = (e) => { Ramadan.cfg().preview = e.target.checked; Ramadan.applyWirds(); save(); renderSettings(); if (NATIVE && NATIVE.scheduleAlarms) try { NATIVE.scheduleAlarms(); } catch (er) {} };
+  $("#rpreview-day").onclick = (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    const c = Ramadan.cfg(); c.previewDay = Math.max(1, Math.min(30, c.previewDay + Number(b.dataset.d)));
+    Ramadan.applyWirds(); save(); renderSettings();
+  };
   $("#q-locate").onclick = () => { showSheet("#settings"); renderSettings(); locate(); };
   $("#prayer-card").onclick = () => { showSheet("#settings"); renderSettings(); if (pr()?.lat == null) setTimeout(() => $("#loc-btn").scrollIntoView({ block: "center" }), 50); };
   $("#loc-btn").onclick = locate;
@@ -832,12 +853,14 @@ function bind() {
     if (!openSheet) renderHome();
     if (openSheet === "#counter" && cur) { renderCounter(true); requestWake(); }
     if (openSheet === "#quran") renderQuran();
+    if (openSheet === "#ramadan") Ramadan.render();
   });
   matchMedia("(prefers-color-scheme: light)").addEventListener?.("change", applySettings);
 }
 
 /* ========= تشغيل ========= */
 applySettings();
+Ramadan.applyWirds();
 (function autoMethod() {
   const p = S.settings.prayer;
   if (p && !p.methodManual && p.method !== methodForZone()) { p.method = methodForZone(); save(); }

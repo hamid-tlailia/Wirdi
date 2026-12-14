@@ -46,6 +46,8 @@
 
     <button class="prayer-card" id="prayer-card"></button>
 
+    <button class="ramadan-card" id="ramadan-card" hidden></button>
+
     <section class="night-card" id="night-card" hidden></section>
 
     <button class="continue" id="continue" hidden></button>
@@ -157,6 +159,16 @@
         <p class="source" id="q-source"></p>
       </details>
     </div>
+  </section>
+
+  <!-- ===== رمضان ===== -->
+  <section id="ramadan" class="sheet ramadan" hidden aria-modal="true" role="dialog">
+    <header class="sheet-head">
+      <button class="icon-btn" data-close aria-label="رجوع"></button>
+      <div class="sheet-title"><h2>رمضان كريم</h2><p>«من صام رمضان إيمانًا واحتسابًا غُفر له ما تقدّم من ذنبه»</p></div>
+      <span class="icon-btn ghosted"></span>
+    </header>
+    <div id="r-body" class="r-body"></div>
   </section>
 
   <!-- ===== القبلة ===== -->
@@ -272,6 +284,13 @@
       </div>
 
       <div class="set-group">
+        <h4>رمضان</h4>
+        <label class="field"><span>معاينة وضع رمضان الآن</span><input type="checkbox" id="set-rpreview" class="switch"></label>
+        <div class="r-row" id="rpreview-day" hidden><span>يوم المعاينة</span><div class="mini-step"><button data-d="1">+</button><span id="rpreview-val">1</span><button data-d="-1">−</button></div></div>
+        <p class="hint">يظهر برنامج رمضان وحده مع دخول الشهر. المعاينة لتجربته قبل ذلك (سجلها منفصل).</p>
+      </div>
+
+      <div class="set-group">
         <h4>البيانات</h4>
         <button class="btn ghost wide" id="reset-today">تصفير أوراد اليوم</button>
       </div>
@@ -294,6 +313,7 @@
   <script src="data.js"></script>
   <script src="prayer.js"></script>
   <script src="qibla.js"></script>
+  <script src="ramadan.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

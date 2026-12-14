@@ -20,37 +20,77 @@ public class PrayerAlarms extends BroadcastReceiver {
     private static final String EXTRA_NAME = "name";
     private static final String EXTRA_AT = "at";
 
+    private static final String EXTRA_TYPE = "type";
+
     @Override
     public void onReceive(Context ctx, Intent intent) {
         if (ACTION_IQAMA.equals(intent.getAction())) {
             long at = intent.getLongExtra(EXTRA_AT, 0);
-            // لا نُشعر بإقامة قديمة (مثلًا إن كان الهاتف مطفأً)
-            if (Math.abs(System.currentTimeMillis() - at) < 10 * 60000L) notify(ctx, intent.getStringExtra(EXTRA_NAME));
+            // لا نُشعر بتنبيه قديم (مثلًا إن كان الهاتف مطفأً)
+            if (Math.abs(System.currentTimeMillis() - at) < 10 * 60000L) {
+                notify(ctx, intent.getStringExtra(EXTRA_TYPE), intent.getStringExtra(EXTRA_NAME), intent.getLongExtra("ref", 0));
+            }
         }
-        // ACTION_IQAMA / BOOT_COMPLETED / MY_PACKAGE_REPLACED: جدولة الإقامة التالية وتحديث الويدجت
+        // التنبيه / BOOT_COMPLETED / MY_PACKAGE_REPLACED: جدولة التنبيه التالي وتحديث الويدجت
         schedule(ctx);
         WirdiWidget.updateAll(ctx);
     }
 
-    /** يضبط منبّهًا واحدًا لأقرب إقامة قادمة (أو يلغيه إن كان الإشعار معطّلًا). */
+    /** يضبط منبّهًا واحدًا لأقرب تنبيه قادم: الإقامة، أو السحور، أو الثلث الأخير في العشر الأواخر. */
     static void schedule(Context ctx) {
         PendingIntent cancel = PendingIntent.getBroadcast(ctx, 20, new Intent(ctx, PrayerAlarms.class).setAction(ACTION_IQAMA),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         WirdiStore st = new WirdiStore(ctx);
         JSONObject p = st.prayerSettings();
-        if (p == null || !p.has("lat") || !p.optBoolean("notify", true)) {
-            AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        long now = System.currentTimeMillis();
+        long best = Long.MAX_VALUE, ref = 0;
+        String type = null, name = null;
+
+        // ١) الإقامة
+        if (p != null && p.has("lat") && p.optBoolean("notify", true)) {
+            PrayerTimes.Status s = PrayerTimes.status(p, now);
+            // إن كنا قبل الأذان فالإقامة القادمة هي إقامة هذه الصلاة نفسها
+            if (s != null && !s.iqama) s = PrayerTimes.status(p, s.at + 1000);
+            if (s != null) { best = s.at; type = "iqama"; name = s.name; }
+        }
+        JSONObject rc = st.ramadanCfg();
+        // ٢) السحور: قبل الإمساك بالدقائق المختارة، في أيام رمضان
+        int suhoorMin = rc.optInt("suhoorMin", 30);
+        if (suhoorMin > 0) {
+            for (int add = 0; add < 3; add++) {
+                java.util.Calendar d = WirdiStore.startOfDay(now, add);
+                if (st.ramadanDay(d) == 0) continue;
+                long imsak = st.dayTimes(d)[0] - WirdiWidget.IMSAK_MS;
+                long t = imsak - suhoorMin * 60000L;
+                if (t > now) {
+                    if (t < best) { best = t; type = "suhoor"; name = null; ref = imsak; }
+                    break;
+                }
+            }
+        }
+        // ٣) الثلث الأخير من ليالي العشر الأواخر
+        if (rc.optBoolean("tahajjudAlert", true)) {
+            for (int add = -1; add < 2; add++) {
+                java.util.Calendar d = WirdiStore.startOfDay(now, add), next = WirdiStore.startOfDay(now, add + 1);
+                int night = st.ramadanDay(next);   // ليلة 22 تسبق يوم 22
+                if (night < 21) continue;
+                long maghrib = st.dayTimes(d)[2], fajr = st.dayTimes(next)[0];
+                long t = fajr - (fajr - maghrib) / 3;
+                if (t > now) {
+                    if (t < best) { best = t; type = "tahajjud"; name = String.valueOf(night); }
+                    break;
+                }
+            }
+        }
+
+        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        if (type == null) {
             if (am != null) am.cancel(cancel);
             return;
         }
-        long now = System.currentTimeMillis();
-        PrayerTimes.Status s = PrayerTimes.status(p, now);
-        // إن كنا قبل الأذان فالإقامة القادمة هي إقامة هذه الصلاة نفسها
-        if (s != null && !s.iqama) s = PrayerTimes.status(p, s.at + 1000);
-        if (s == null) return;
         Intent i = new Intent(ctx, PrayerAlarms.class).setAction(ACTION_IQAMA)
-                .putExtra(EXTRA_NAME, s.name).putExtra(EXTRA_AT, s.at);
-        setExact(ctx, s.at, PendingIntent.getBroadcast(ctx, 20, i,
+                .putExtra(EXTRA_TYPE, type).putExtra(EXTRA_NAME, name).putExtra(EXTRA_AT, best).putExtra("ref", ref);
+        setExact(ctx, best, PendingIntent.getBroadcast(ctx, 20, i,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
     }
 
@@ -65,7 +105,7 @@ public class PrayerAlarms extends BroadcastReceiver {
         }
     }
 
-    private static void notify(Context ctx, String name) {
+    private static void notify(Context ctx, String type, String name, long ref) {
         if (Build.VERSION.SDK_INT >= 33
                 && ctx.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) return;
         NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
@@ -75,7 +115,10 @@ public class PrayerAlarms extends BroadcastReceiver {
             NotificationChannel ch = new NotificationChannel(CHANNEL, "وقت الإقامة", NotificationManager.IMPORTANCE_HIGH);
             ch.setDescription("تنبيه عند حلول وقت إقامة الصلاة");
             nm.createNotificationChannel(ch);
-            b = new Notification.Builder(ctx, CHANNEL);
+            NotificationChannel rc = new NotificationChannel("ramadan", "تنبيهات رمضان", NotificationManager.IMPORTANCE_HIGH);
+            rc.setDescription("السحور والثلث الأخير في العشر الأواخر");
+            nm.createNotificationChannel(rc);
+            b = new Notification.Builder(ctx, "iqama".equals(type) || type == null ? CHANNEL : "ramadan");
         } else {
             b = new Notification.Builder(ctx).setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL);
         }
@@ -83,11 +126,23 @@ public class PrayerAlarms extends BroadcastReceiver {
                 .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE);
         b.setSmallIcon(R.drawable.ic_notify)
                 .setColor(0xFFD4A94F)
-                .setContentTitle("حان وقت إقامة صلاة " + (name == null ? "" : name))
-                .setContentText("﴿إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ كِتَابًا مَّوْقُوتًا﴾")
+                .setContentTitle(title(type, name, ref))
+                .setContentText(text(type))
                 .setCategory(Notification.CATEGORY_REMINDER)
                 .setAutoCancel(true)
                 .setContentIntent(open);
-        nm.notify(30, b.build());
+        nm.notify("iqama".equals(type) || type == null ? 30 : 31, b.build());
+    }
+
+    private static String title(String type, String name, long ref) {
+        if ("suhoor".equals(type)) return "حان وقت السحور · الإمساك " + WirdiWidget.hhmm(ref);
+        if ("tahajjud".equals(type)) return "الثلث الأخير من ليلة " + name + " — قم ولو بركعتين";
+        return "حان وقت إقامة صلاة " + (name == null ? "" : name);
+    }
+
+    private static String text(String type) {
+        if ("suhoor".equals(type)) return "«تسحّروا فإن في السحور بركة»";
+        if ("tahajjud".equals(type)) return "«ينزل ربنا كل ليلة إلى السماء الدنيا… من يدعوني فأستجيب له»";
+        return "﴿إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ كِتَابًا مَّوْقُوتًا﴾";
     }
 }

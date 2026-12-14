@@ -21,6 +21,7 @@ public class WirdiWidget extends AppWidgetProvider {
     static final String ACTION_REFRESH = "com.wirdi.app.REFRESH";
     static final String EXTRA_WIRD = "wird";
     private static final long LOOKAHEAD = 3000, REFRESH_EARLY = 2000;
+    static final long IMSAK_MS = 10 * 60000L; // الإمساك قبل الفجر بعشر دقائق
 
     private static final int[] CHIPS = {R.id.c0, R.id.c1, R.id.c2, R.id.c3, R.id.c4, R.id.c5, R.id.c6, R.id.c7};
 
@@ -88,27 +89,39 @@ public class WirdiWidget extends AppWidgetProvider {
             return Long.MAX_VALUE;
         }
         String city = p.optString("city", "");
+        // رمضان: المغرب = الإفطار، وقبل الفجر نعدّ إلى الإمساك
+        int rday = st.ramadanDay(ti.wirdDay);
+        String name = nx.iqama ? "الإقامة" : nx.name, cap = nx.iqama ? "حتى الإقامة" : "حتى الأذان";
+        long at = nx.at;
+        if (rday > 0 && !nx.iqama) {
+            if (nx.index == 3) { name = "الإفطار"; cap = "حتى الإفطار"; }
+            else if (nx.index == 0 && ahead < nx.adhan - IMSAK_MS) { name = "الإمساك"; cap = "حتى الإمساك"; at = nx.adhan - IMSAK_MS; }
+        }
         if (nx.iqama) {
             // بين الأذان والإقامة: عدّ تنازلي حتى الإقامة
             v.setTextViewText(R.id.w_p_label, "حان وقت " + nx.name + " · أُذّن " + hhmm(nx.adhan));
             v.setTextColor(R.id.w_p_label, C_PARTIAL);
         } else if (ti.period.equals("night")) {
             // الفراغ بين العشاء والفجر: ترغيب في قيام الليل
+            String night = rday > 0 ? "☾ ليلة " + (rday + 1) : "☾ قيام الليل";
             v.setTextViewText(R.id.w_p_label, ahead >= ti.lastThird
-                    ? "☾ أنت في الثلث الأخير — قم ولو بركعتين"
-                    : "☾ قيام الليل · الثلث الأخير " + hhmm(ti.lastThird));
+                    ? night + " · أنت في الثلث الأخير — قم ولو بركعتين"
+                    : night + " · الثلث الأخير " + hhmm(ti.lastThird));
+            v.setTextColor(R.id.w_p_label, C_PARTIAL);
+        } else if (rday > 0) {
+            v.setTextViewText(R.id.w_p_label, "☾ رمضان · اليوم " + rday + (city.isEmpty() ? "" : " · " + city));
             v.setTextColor(R.id.w_p_label, C_PARTIAL);
         } else {
             v.setTextViewText(R.id.w_p_label, city.isEmpty() ? "الصلاة القادمة" : "الصلاة القادمة · " + city);
             v.setTextColor(R.id.w_p_label, C_MUTED);
         }
-        v.setTextViewText(R.id.w_p_name, nx.iqama ? "الإقامة" : nx.name);
-        v.setTextViewText(R.id.w_p_time, hhmm(nx.at));
+        v.setTextViewText(R.id.w_p_name, name);
+        v.setTextViewText(R.id.w_p_time, hhmm(at));
         v.setViewVisibility(R.id.w_p_box, View.VISIBLE);
-        v.setTextViewText(R.id.w_p_cap, nx.iqama ? "حتى الإقامة" : "حتى الأذان");
-        v.setChronometer(R.id.w_p_left, SystemClock.elapsedRealtime() + (nx.at - now), "%s", true);
+        v.setTextViewText(R.id.w_p_cap, cap);
+        v.setChronometer(R.id.w_p_left, SystemClock.elapsedRealtime() + (at - now), "%s", true);
         v.setChronometerCountDown(R.id.w_p_left, true);
-        long t = nx.at - REFRESH_EARLY;
+        long t = at - REFRESH_EARLY;
         if (ti.period.equals("night") && ti.lastThird > ahead) t = Math.min(t, ti.lastThird - REFRESH_EARLY);
         return t;
     }
