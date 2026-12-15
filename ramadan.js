@@ -215,6 +215,7 @@ const Ramadan = (() => {
         <p class="r-line">ورد اليوم <b>${n(p.target)}</b> صفحة — <b>${n(p.perPrayer)}</b> بعد كل صلاة · ابدأ من صفحة <b>${n(p.nextPage)}</b></p>
         <div class="r-chips">${prayers.map((nm, i) => `<button class="r-chip ${l.prayers[i] ? "on" : ""}" data-pr="${i}">${nm}<small>${n(l.prayers[i] || p.perPrayer)} ص</small></button>`).join("")}</div>
         <div class="r-extra"><span>صفحات إضافية</span><div class="mini-step"><button data-x="1">+</button><span>${n(l.extra || 0)}</span><button data-x="-1">−</button></div></div>`}
+        <button class="btn gold wide r-read" id="r-read">${icon("book")} اقرأ ورد صلاة ${["الفجر", "الظهر", "العصر", "المغرب", "العشاء"][Reader.currentSlot()]} الآن</button>
         <p class="hint">إن فاتك يوم، يُوزَّع الباقي تلقائيًا على الأيام المتبقية.</p>
       </section>
 
@@ -289,6 +290,7 @@ const Ramadan = (() => {
       if (b.dataset.k) { c.khatmas = Number(b.dataset.k); return changed(); }
       if (b.dataset.tm) { c.tahajjudMode = b.dataset.tm; return changed(); }
       if (b.id === "r-qadr") { applyWirds(); return openWird("qadr"); }
+      if (b.id === "r-read") return Reader.open();
       if (!r.active) return;
       const l = log(r.year, r.day), p = plan(r.year, r.day);
       if (b.dataset.pr != null) {

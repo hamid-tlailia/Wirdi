@@ -529,7 +529,11 @@ function nextPage(k) {
 }
 const juzOf = (pg) => (pg < 22 ? 1 : Math.min(30, Math.floor((pg - 2) / 20) + 1));
 
+// الورد اليومي يُقرأ في قارئ المصحف؛ شاشة الصفحات القديمة صارت لضبط الموضع فقط
 function openQuran() {
+  Reader.open();
+}
+function openQuranPos() {
   showSheet("#quran");
   renderQuran();
 }
@@ -783,6 +787,9 @@ function bind() {
   $("#open-settings").onclick = () => { showSheet("#settings"); renderSettings(); };
   $("#open-qibla").onclick = () => { showSheet("#qibla"); Qibla.start(); };
   $("#ramadan-card").onclick = () => Ramadan.open();
+  Reader.bind();
+  $("#rd-goto").innerHTML = icon("book");
+  $("#rd-pos").onclick = () => { $("#rd-jump").hidden = true; openQuranPos(); };
   Ramadan.bind();
   $("#set-rpreview").onchange = (e) => { Ramadan.cfg().preview = e.target.checked; Ramadan.applyWirds(); save(); renderSettings(); if (NATIVE && NATIVE.scheduleAlarms) try { NATIVE.scheduleAlarms(); } catch (er) {} };
   $("#rpreview-day").onclick = (e) => {

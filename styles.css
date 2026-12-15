@@ -1,4 +1,5 @@
 /* ========= Fonts (محلية — تعمل دون إنترنت) ========= */
+@font-face { font-family: "Amiri Quran"; src: url("fonts/AmiriQuran-Regular.ttf") format("truetype"); font-display: swap; }
 @font-face { font-family: "Amiri"; src: url("fonts/Amiri-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Amiri"; src: url("fonts/Amiri-Bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
 @font-face { font-family: "IBM Plex Sans Arabic"; src: url("fonts/IBMPlexSansArabic-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
@@ -466,6 +467,47 @@ svg { display: block; }
 .install-help ol { margin: 0; padding-inline-start: 20px; }
 .install-help b { color: var(--text); }
 .about { text-align: center; font-size: 12px; color: var(--muted); line-height: 1.8; margin: 8px 0 0; }
+
+/* ========= قارئ المصحف — المدني الكلاسيكي ========= */
+.sheet.reader { display: flex; flex-direction: column; padding: 0; overflow: hidden; background: #efe6cf; color: #1b1b1b; }
+.sheet.reader > * { max-width: 620px; width: 100%; }
+.rd-head { display: flex; align-items: center; gap: 10px; padding: calc(env(safe-area-inset-top) + 10px) 14px 8px; }
+.rd-head .icon-btn { background: #e4d7b5; border-color: #c9a24c66; color: #4d3f22; }
+.rd-title { flex: 1; text-align: center; display: flex; flex-direction: column; gap: 1px; }
+.rd-title b { font: 700 18px var(--quran); color: #1b4d3a; }
+.rd-title span { font-size: 12px; color: #6b5a36; }
+.rd-scroll { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 0 10px 12px; overscroll-behavior: contain; }
+.rd-page { position: relative; min-height: 100%; padding: 22px 18px 14px; background: #fbf6e8;
+  border: 3px double #b8913a; box-shadow: inset 0 0 0 6px #fbf6e8, inset 0 0 0 7px #2f7a5a55; border-radius: 4px; }
+.rd-cr { position: absolute; width: 30px; height: 30px; }
+.rd-cr.tr { top: 4px; right: 4px; transform: scaleX(-1); } .rd-cr.tl { top: 4px; left: 4px; }
+.rd-cr.br { bottom: 4px; right: 4px; transform: scale(-1, -1); } .rd-cr.bl { bottom: 4px; left: 4px; transform: scaleY(-1); }
+.rd-hdr { margin: 8px 0 6px; height: 46px; display: grid; place-items: center; font: 700 21px var(--quran); color: #1b4d3a;
+  background: radial-gradient(ellipse at center, #fff8e6 50%, transparent 51%), linear-gradient(90deg, #c9a24c, #e9d39a 20%, #c9a24c 50%, #e9d39a 80%, #c9a24c);
+  border-radius: 10px; border: 1px solid #9b7a2e; }
+.rd-bsm { text-align: center; font: calc(23px * var(--scale))/1.9 "Amiri Quran", serif; margin-bottom: 2px; }
+.rd-txt { font: calc(23px * var(--scale))/2.15 "Amiri Quran", serif; text-align: justify; text-align-last: center; word-spacing: 1px; }
+.rd-am { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: -.22em; margin: 0 .1em; position: relative; color: #7a5a12; }
+.rd-am svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rd-am span { position: absolute; inset: 0; display: grid; place-items: center; font: 700 .4em/1 var(--ui); direction: ltr; padding-top: .05em; letter-spacing: -.03em; }
+.rd-am.d2 span { font-size: .33em; }
+.rd-am.d3 span { font-size: .27em; }
+.rd-num { text-align: center; margin-top: 10px; font: 700 14px var(--ui); color: #7a5a12; }
+.rd-loading { text-align: center; padding: 60px 0; color: #6b5a36; }
+.rd-ctrl { display: flex; align-items: center; gap: 8px; padding: 10px 12px calc(env(safe-area-inset-bottom) + 12px); background: #e4d7b5; color: #4d3f22; }
+.rd-info { flex: 1; text-align: center; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.rd-info b { font-size: 14px; color: #1b4d3a; }
+.rd-info span { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rd-btn { padding: 10px 12px; border-radius: 12px; font-size: 13.5px; font-weight: 600; background: #fbf6e8; border: 1px solid #c9a24c88; color: #4d3f22; white-space: nowrap; }
+.rd-btn:disabled { opacity: .4; }
+.rd-next { background: #1b4d3a; color: #f6e2a8; border-color: #1b4d3a; }
+.rd-next.finish { background: linear-gradient(135deg, #f6e2a8, #d4a94f); color: #1d140a; border-color: #b8913a; }
+.rd-jump h4 { margin: 0 0 6px; color: var(--gold); }
+.rd-jump .field select, .rd-jump .field input { flex: 1; max-width: 62%; font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; }
+.rd-jump .modal-actions { margin: 14px 0 10px; }
+.rd-jump .btn.wide { margin-top: 8px; font-size: 14px; padding: 10px; }
+.r-read { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 10px 0 4px; }
+.r-read svg { width: 18px; height: 18px; }
 
 /* ramadan */
 .ramadan-card {

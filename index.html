@@ -161,6 +161,34 @@
     </div>
   </section>
 
+  <!-- ===== قارئ المصحف ===== -->
+  <section id="reader" class="sheet reader" hidden aria-modal="true" role="dialog">
+    <header class="rd-head">
+      <button class="icon-btn" data-close aria-label="رجوع"></button>
+      <div class="rd-title"><b id="rd-surah"></b><span id="rd-juz"></span></div>
+      <button class="icon-btn rd-goto" id="rd-goto" aria-label="انتقال إلى سورة أو صفحة"></button>
+    </header>
+    <div class="rd-scroll" id="rd-scroll"><div class="rd-page" id="rd-page"></div></div>
+    <footer class="rd-ctrl">
+      <button class="rd-btn" id="rd-prev">→ السابقة</button>
+      <div class="rd-info"><b id="rd-portion"></b><span id="rd-where"></span></div>
+      <button class="rd-btn rd-next" id="rd-next">التالية ←</button>
+    </footer>
+    <div class="modal" id="rd-jump" hidden>
+      <div class="modal-card rd-jump">
+        <h4>انتقال</h4>
+        <label class="field"><span>السورة</span><select id="rd-jump-surah"></select></label>
+        <label class="field"><span>الصفحة</span><input id="rd-jump-page" type="number" inputmode="numeric" min="1" max="604"></label>
+        <div class="modal-actions">
+          <button class="btn ghost" id="rd-jump-cancel">إلغاء</button>
+          <button class="btn gold" id="rd-jump-go">اذهب</button>
+        </div>
+        <button class="btn ghost wide" id="rd-here">العودة إلى وردي الآن</button>
+        <button class="btn ghost wide" id="rd-pos">ضبط موضع الورد اليومي</button>
+      </div>
+    </div>
+  </section>
+
   <!-- ===== رمضان ===== -->
   <section id="ramadan" class="sheet ramadan" hidden aria-modal="true" role="dialog">
     <header class="sheet-head">
@@ -314,6 +342,7 @@
   <script src="prayer.js"></script>
   <script src="qibla.js"></script>
   <script src="ramadan.js"></script>
+  <script src="reader.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
