@@ -507,6 +507,7 @@ svg { display: block; }
 .r-chip.on small { color: var(--done); }
 .r-row, .r-extra { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; font-size: 14.5px; }
 .r-row + .r-row { border-top: 1px solid var(--border); }
+.r-row.r-col { flex-direction: column; align-items: stretch; gap: 8px; }
 .r-row .mini-step, .r-extra .mini-step { min-width: 132px; }
 .r-dua { border-top: 1px solid var(--border); padding: 8px 0; }
 .r-dua summary { cursor: pointer; font-size: 14.5px; font-weight: 500; }

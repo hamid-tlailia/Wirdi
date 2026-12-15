@@ -68,19 +68,21 @@ public class PrayerAlarms extends BroadcastReceiver {
                 }
             }
         }
-        // ٣) الثلث الأخير من ليالي العشر الأواخر
-        if (rc.optBoolean("tahajjudAlert", true)) {
-            for (int add = -1; add < 2; add++) {
-                java.util.Calendar d = WirdiStore.startOfDay(now, add), next = WirdiStore.startOfDay(now, add + 1);
-                int night = st.ramadanDay(next);   // ليلة 22 تسبق يوم 22
-                if (night < 21) continue;
-                long maghrib = st.dayTimes(d)[2], fajr = st.dayTimes(next)[0];
-                long t = fajr - (fajr - maghrib) / 3;
-                if (t > now) {
-                    if (t < best) { best = t; type = "tahajjud"; name = String.valueOf(night); }
-                    break;
-                }
+        // ٣) التهجّد: الثلث الأخير من ليالي رمضان (كلها أو العشر الأواخر فقط)
+        //    ٤) الليالي الوترية من العشر الأواخر: تنبيه عند المغرب، أول الليلة
+        String mode = rc.optString("tahajjudMode", rc.optBoolean("tahajjudAlert", true) ? "all" : "off");
+        boolean oddAlert = rc.optBoolean("oddAlert", true);
+        for (int add = -1; add < 2; add++) {
+            java.util.Calendar d = WirdiStore.startOfDay(now, add), next = WirdiStore.startOfDay(now, add + 1);
+            int night = st.ramadanDay(next);   // ليلة 22 تسبق يوم 22
+            if (night <= 0) continue;
+            long maghrib = st.dayTimes(d)[2], fajr = st.dayTimes(next)[0];
+            if (oddAlert && night >= 21 && night % 2 == 1 && maghrib > now && maghrib < best) {
+                best = maghrib; type = "odd"; name = String.valueOf(night);
             }
+            boolean want = mode.equals("all") || (mode.equals("ten") && night >= 21);
+            long t = fajr - (fajr - maghrib) / 3;
+            if (want && t > now && t < best) { best = t; type = "tahajjud"; name = String.valueOf(night); }
         }
 
         AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
@@ -116,7 +118,7 @@ public class PrayerAlarms extends BroadcastReceiver {
             ch.setDescription("تنبيه عند حلول وقت إقامة الصلاة");
             nm.createNotificationChannel(ch);
             NotificationChannel rc = new NotificationChannel("ramadan", "تنبيهات رمضان", NotificationManager.IMPORTANCE_HIGH);
-            rc.setDescription("السحور والثلث الأخير في العشر الأواخر");
+            rc.setDescription("السحور، والتهجّد في الثلث الأخير، والليالي الوترية");
             nm.createNotificationChannel(rc);
             b = new Notification.Builder(ctx, "iqama".equals(type) || type == null ? CHANNEL : "ramadan");
         } else {
@@ -137,12 +139,14 @@ public class PrayerAlarms extends BroadcastReceiver {
     private static String title(String type, String name, long ref) {
         if ("suhoor".equals(type)) return "حان وقت السحور · الإمساك " + WirdiWidget.hhmm(ref);
         if ("tahajjud".equals(type)) return "الثلث الأخير من ليلة " + name + " — قم ولو بركعتين";
+        if ("odd".equals(type)) return "الليلة " + name + " من الليالي الوترية ✨";
         return "حان وقت إقامة صلاة " + (name == null ? "" : name);
     }
 
     private static String text(String type) {
         if ("suhoor".equals(type)) return "«تسحّروا فإن في السحور بركة»";
         if ("tahajjud".equals(type)) return "«ينزل ربنا كل ليلة إلى السماء الدنيا… من يدعوني فأستجيب له»";
+        if ("odd".equals(type)) return "«تحرّوا ليلة القدر في الوتر من العشر الأواخر» — اللهم إنك عفو تحب العفو فاعفُ عني";
         return "﴿إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ كِتَابًا مَّوْقُوتًا﴾";
     }
 }

@@ -65,7 +65,7 @@ const Ramadan = (() => {
   }
 
   function cfg() {
-    S.settings.ramadan = { khatmas: 1, suhoorMin: 30, tahajjudAlert: true, preview: false, previewDay: 1, ...(S.settings.ramadan || {}) };
+    S.settings.ramadan = { khatmas: 1, suhoorMin: 30, tahajjudMode: "all", oddAlert: true, preview: false, previewDay: 1, ...(S.settings.ramadan || {}) };
     return S.settings.ramadan;
   }
 
@@ -250,7 +250,9 @@ const Ramadan = (() => {
       <section class="r-sec">
         <h3>${icon("settings")} التنبيهات</h3>
         <div class="r-row"><span>تنبيه السحور قبل الإمساك</span><div class="mini-step"><button data-s="5">+</button><span>${c.suhoorMin ? n(c.suhoorMin) + " د" : "متوقف"}</span><button data-s="-5">−</button></div></div>
-        ${toggle("tahajjudAlert", "تنبيه الثلث الأخير في العشر الأواخر", c.tahajjudAlert, "cfg")}
+        <div class="r-row r-col"><span>تنبيه التهجّد (أول الثلث الأخير)</span>
+          <div class="seg" id="r-tmode">${[["all", "كل الليالي"], ["ten", "العشر الأواخر"], ["off", "إيقاف"]].map(([v, t]) => `<button data-tm="${v}" aria-pressed="${c.tahajjudMode === v}">${t}</button>`).join("")}</div></div>
+        ${toggle("oddAlert", "تنبيه الليالي الوترية (عند المغرب)", c.oddAlert, "cfg")}
       </section>`;
   }
 
@@ -285,6 +287,7 @@ const Ramadan = (() => {
       if (!b) return;
       const c = cfg();
       if (b.dataset.k) { c.khatmas = Number(b.dataset.k); return changed(); }
+      if (b.dataset.tm) { c.tahajjudMode = b.dataset.tm; return changed(); }
       if (b.id === "r-qadr") { applyWirds(); return openWird("qadr"); }
       if (!r.active) return;
       const l = log(r.year, r.day), p = plan(r.year, r.day);

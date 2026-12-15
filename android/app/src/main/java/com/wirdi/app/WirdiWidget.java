@@ -23,7 +23,10 @@ public class WirdiWidget extends AppWidgetProvider {
     private static final long LOOKAHEAD = 3000, REFRESH_EARLY = 2000;
     static final long IMSAK_MS = 10 * 60000L; // الإمساك قبل الفجر بعشر دقائق
 
+    // التصميم 1: لكل ورد دائرة حالة + اسمه
     private static final int[] CHIPS = {R.id.c0, R.id.c1, R.id.c2, R.id.c3, R.id.c4, R.id.c5, R.id.c6, R.id.c7};
+    private static final int[] DOTS = {R.id.d0, R.id.d1, R.id.d2, R.id.d3, R.id.d4, R.id.d5, R.id.d6, R.id.d7};
+    private static final int[] ITEMS = {R.id.it0, R.id.it1, R.id.it2, R.id.it3, R.id.it4, R.id.it5, R.id.it6, R.id.it7};
 
     private static final int C_TEXT = 0xFFEEF0FF, C_MUTED = 0xFFA9B0D6, C_DONE = 0xFF6EE7B7,
             C_PARTIAL = 0xFFFFC46B, C_MISSED = 0xFFFF8A80;
@@ -103,13 +106,16 @@ public class WirdiWidget extends AppWidgetProvider {
             v.setTextColor(R.id.w_p_label, C_PARTIAL);
         } else if (ti.period.equals("night")) {
             // الفراغ بين العشاء والفجر: ترغيب في قيام الليل
-            String night = rday > 0 ? "☾ ليلة " + (rday + 1) : "☾ قيام الليل";
+            int len = rday > 0 ? st.ramadanLength(ti.wirdDay) : 0;
+            String night = rday <= 0 ? "☾ قيام الليل"
+                    : rday + 1 > len ? "☾ ليلة العيد"
+                    : "☾ ليلة " + (rday + 1) + ((rday + 1) >= 21 && (rday + 1) % 2 == 1 ? " وترية ✨" : "");
             v.setTextViewText(R.id.w_p_label, ahead >= ti.lastThird
                     ? night + " · أنت في الثلث الأخير — قم ولو بركعتين"
                     : night + " · الثلث الأخير " + hhmm(ti.lastThird));
             v.setTextColor(R.id.w_p_label, C_PARTIAL);
         } else if (rday > 0) {
-            v.setTextViewText(R.id.w_p_label, "☾ رمضان · اليوم " + rday + (city.isEmpty() ? "" : " · " + city));
+            v.setTextViewText(R.id.w_p_label, "☾ رمضان · اليوم " + rday + " من " + st.ramadanLength(ti.wirdDay));
             v.setTextColor(R.id.w_p_label, C_PARTIAL);
         } else {
             v.setTextViewText(R.id.w_p_label, city.isEmpty() ? "الصلاة القادمة" : "الصلاة القادمة · " + city);
@@ -137,7 +143,7 @@ public class WirdiWidget extends AppWidgetProvider {
         if (!st.hasMeta()) {
             v.setProgressBar(R.id.w_ring, 100, 0, false);
             v.setTextViewText(R.id.w_pct, "");
-            for (int id : CHIPS) v.setViewVisibility(id, View.INVISIBLE);
+            for (int id : ITEMS) v.setViewVisibility(id, View.INVISIBLE);
             return;
         }
         int pct = (int) Math.round(st.dayPercent() * 100);
@@ -147,7 +153,7 @@ public class WirdiWidget extends AppWidgetProvider {
         String per = ti.period;
         for (int i = 0; i < CHIPS.length; i++) {
             if (i >= st.wirds.size()) {
-                v.setViewVisibility(CHIPS[i], View.INVISIBLE);
+                v.setViewVisibility(ITEMS[i], View.INVISIBLE);
                 continue;
             }
             JSONObject w = st.wirds.get(i);
@@ -160,18 +166,16 @@ public class WirdiWidget extends AppWidgetProvider {
                     || (wp.equals("evening") && per.equals("night")));
             boolean due = wp.equals("day") || wp.equals(per) || missed;
 
-            int bg, color;
-            String label;
-            if (done) { bg = R.drawable.chip_done; color = C_DONE; label = name; }
-            else if (missed) { bg = R.drawable.chip_missed; color = C_MISSED; label = name; }
-            else if (started) { bg = R.drawable.chip_partial; color = C_PARTIAL; label = name; }
-            else { bg = R.drawable.chip_todo; color = due ? C_TEXT : C_MUTED; label = name; }
+            int dot, color;
+            if (done) { dot = R.drawable.dot_done; color = C_DONE; }
+            else if (missed) { dot = R.drawable.dot_missed; color = C_MISSED; }
+            else if (started) { dot = R.drawable.dot_partial; color = C_PARTIAL; }
+            else { dot = R.drawable.dot_todo; color = due ? C_TEXT : C_MUTED; }
 
-
-            v.setViewVisibility(CHIPS[i], View.VISIBLE);
-            v.setTextViewText(CHIPS[i], label);
+            v.setViewVisibility(ITEMS[i], View.VISIBLE);
+            v.setImageViewResource(DOTS[i], dot);
+            v.setTextViewText(CHIPS[i], name);
             v.setTextColor(CHIPS[i], color);
-            v.setInt(CHIPS[i], "setBackgroundResource", bg);
         }
     }
 

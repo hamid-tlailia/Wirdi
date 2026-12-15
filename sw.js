@@ -1,5 +1,5 @@
 // عامل الخدمة: يجعل التطبيق يعمل دون إنترنت
-const CACHE = "wirdi-v13";
+const CACHE = "wirdi-v14";
 const ASSETS = [
   "./",
   "index.html",

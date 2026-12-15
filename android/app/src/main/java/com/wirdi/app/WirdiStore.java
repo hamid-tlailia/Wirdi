@@ -245,6 +245,19 @@ final class WirdiStore {
         }
     }
 
+    /** عدد أيام رمضان هذا العام (29 أو 30) حسب التقويم؛ 30 في المعاينة */
+    int ramadanLength(Calendar day) {
+        if (ramadanCfg().optBoolean("preview")) return 30;
+        try {
+            android.icu.util.IslamicCalendar ic = new android.icu.util.IslamicCalendar();
+            ic.setCalculationType(android.icu.util.IslamicCalendar.CalculationType.ISLAMIC_UMALQURA);
+            ic.setTimeInMillis(day.getTimeInMillis() + 12 * 3600000L);
+            return ic.getActualMaximum(android.icu.util.IslamicCalendar.DAY_OF_MONTH);
+        } catch (Throwable e) {
+            return 30;
+        }
+    }
+
     JSONObject prayerSettings() {
         JSONObject s = state.optJSONObject("settings");
         return s == null ? null : s.optJSONObject("prayer");
