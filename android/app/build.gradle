@@ -15,8 +15,8 @@ android {
         applicationId "com.wirdi.app"
         minSdk 24
         targetSdk 34
-        versionCode 16
-        versionName "1.15"
+        versionCode 17
+        versionName "1.16"
     }
 
     signingConfigs {
@@ -46,6 +46,11 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 
+    testOptions {
+        unitTests.includeAndroidResources = true
+        unitTests.all { systemProperty "robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2" }
+    }
+
     sourceSets {
         main.assets.srcDirs += "$buildDir/generated/webAssets"
     }
@@ -59,3 +64,8 @@ def syncWeb = tasks.register("syncWeb", Sync) {
     into "$buildDir/generated/webAssets/www"
 }
 tasks.named("preBuild") { dependsOn syncWeb }
+
+dependencies {
+    testImplementation "junit:junit:4.13.2"
+    testImplementation "org.robolectric:robolectric:4.14.1" // يرسم الويدجت بمحرّك رسوم أندرويد الحقيقي
+}

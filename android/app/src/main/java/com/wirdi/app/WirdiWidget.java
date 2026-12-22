@@ -7,8 +7,8 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.os.SystemClock;
-import android.view.View;
+import android.os.Build;
+import android.os.Bundle;
 import android.widget.RemoteViews;
 
 import org.json.JSONObject;
@@ -20,16 +20,7 @@ import java.util.Locale;
 public class WirdiWidget extends AppWidgetProvider {
     static final String ACTION_REFRESH = "com.wirdi.app.REFRESH";
     static final String EXTRA_WIRD = "wird";
-    private static final long LOOKAHEAD = 3000, REFRESH_EARLY = 2000;
     static final long IMSAK_MS = 10 * 60000L; // الإمساك قبل الفجر بعشر دقائق
-
-    // التصميم 1: لكل ورد دائرة حالة + اسمه
-    private static final int[] CHIPS = {R.id.c0, R.id.c1, R.id.c2, R.id.c3, R.id.c4, R.id.c5, R.id.c6, R.id.c7};
-    private static final int[] DOTS = {R.id.d0, R.id.d1, R.id.d2, R.id.d3, R.id.d4, R.id.d5, R.id.d6, R.id.d7};
-    private static final int[] ITEMS = {R.id.it0, R.id.it1, R.id.it2, R.id.it3, R.id.it4, R.id.it5, R.id.it6, R.id.it7};
-
-    private static final int C_TEXT = 0xFFEEF0FF, C_MUTED = 0xFFA9B0D6, C_DONE = 0xFF6EE7B7,
-            C_PARTIAL = 0xFFFFC46B, C_MISSED = 0xFFFF8A80;
 
     @Override
     public void onUpdate(Context ctx, AppWidgetManager mgr, int[] ids) {
@@ -58,78 +49,80 @@ public class WirdiWidget extends AppWidgetProvider {
         if (ids.length > 0) render(ctx, mgr, ids);
     }
 
+    @Override
+    public void onAppWidgetOptionsChanged(Context ctx, AppWidgetManager mgr, int id, Bundle opts) {
+        render(ctx, mgr, new int[]{id});
+    }
+
     private static void render(Context ctx, AppWidgetManager mgr, int[] ids) {
         WirdiStore st = new WirdiStore(ctx);
         st.rollover();
-        RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget);
-        v.setOnClickPendingIntent(R.id.w_root, openApp(ctx));
+        long now = System.currentTimeMillis();
+        WidgetArt.Model m = model(st, now);
+        float density = ctx.getResources().getDisplayMetrics().density;
+        for (int id : ids) {
+            Bundle o = mgr.getAppWidgetOptions(id);
+            // في الوضع الطولي: أقل عرض مع أكبر ارتفاع
+            int w = o == null ? 0 : o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH);
+            int h = o == null ? 0 : o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
+            if (w <= 0 || h <= 0) { w = 370; h = 200; }
+            RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget);
+            v.setImageViewBitmap(R.id.w_img, WidgetArt.draw(ctx, m, w, h, density));
+            v.setContentDescription(R.id.w_img, m.describe());
+            v.setOnClickPendingIntent(R.id.w_root, openApp(ctx));
+            mgr.updateAppWidget(id, v);
+        }
+        scheduleTick(ctx, now);
+    }
 
-        // ننظر قليلًا إلى الأمام: التحديث يُجدول قبل الأذان بثانيتين، فيُعرض مباشرة العدّ للإقامة
-        // بدل أن يتجاوز العدّاد الصفر ويصبح سالبًا
-        long ahead = System.currentTimeMillis() + LOOKAHEAD;
-        WirdiStore.TimeInfo ti = st.timeInfo(ahead);
-        long nextRefresh = renderPrayer(v, st, ti, ahead);
-        renderStats(v, st, ti);
-
-        mgr.updateAppWidget(ids, v);
-        scheduleRefresh(ctx, st, nextRefresh);
+    /** ما يعرضه الويدجت في لحظة معيّنة */
+    static WidgetArt.Model model(WirdiStore st, long now) {
+        WidgetArt.Model m = new WidgetArt.Model();
+        WirdiStore.TimeInfo ti = st.timeInfo(now);
+        prayer(m, st, ti, now);
+        wirds(m, st, ti);
+        return m;
     }
 
     // ———— الصلاة القادمة ————
-    private static long renderPrayer(RemoteViews v, WirdiStore st, WirdiStore.TimeInfo ti, long ahead) {
+    private static void prayer(WidgetArt.Model m, WirdiStore st, WirdiStore.TimeInfo ti, long now) {
         JSONObject p = st.prayerSettings();
-        long now = System.currentTimeMillis();
-        if (p == null || !p.has("lat")) {
-            v.setTextViewText(R.id.w_p_label, "أوقات الصلاة · من إعدادات التطبيق");
-            v.setTextViewText(R.id.w_p_name, "حدّد موقعك");
-            v.setTextViewText(R.id.w_p_time, "");
-            v.setViewVisibility(R.id.w_p_box, View.GONE);
-            return Long.MAX_VALUE;
-        }
-        PrayerTimes.Status nx = PrayerTimes.status(p, ahead);
+        PrayerTimes.Status nx = p == null || !p.has("lat") ? null : PrayerTimes.status(p, now);
         if (nx == null) {
-            v.setViewVisibility(R.id.w_p_box, View.GONE);
-            return Long.MAX_VALUE;
+            m.title = "وِردي";
+            m.left = "حدّد موقعك لأوقات الصلاة";
+            return;
         }
-        String city = p.optString("city", "");
         // رمضان: المغرب = الإفطار، وقبل الفجر نعدّ إلى الإمساك
-        int rday = st.ramadanDay(ti.wirdDay);
-        String name = nx.iqama ? "الإقامة" : nx.name, cap = nx.iqama ? "حتى الإقامة" : "حتى الأذان";
+        int rday = st.ramadanDay(ti.wirdDay), len = rday > 0 ? st.ramadanLength(ti.wirdDay) : 0;
         long at = nx.at;
+        m.title = (nx.iqama ? "إقامة " : "صلاة ") + nx.name;
         if (rday > 0 && !nx.iqama) {
-            if (nx.index == 3) { name = "الإفطار"; cap = "حتى الإفطار"; }
-            else if (nx.index == 0 && ahead < nx.adhan - IMSAK_MS) { name = "الإمساك"; cap = "حتى الإمساك"; at = nx.adhan - IMSAK_MS; }
+            if (nx.index == 3) m.title = "الإفطار";
+            else if (nx.index == 0 && rday < len && now < nx.adhan - IMSAK_MS) { m.title = "الإمساك"; at = nx.adhan - IMSAK_MS; }
         }
+        m.time = hhmm(at);
+        m.left = "بعد " + span((at - now + 59999) / 60000);
+
         if (nx.iqama) {
-            // بين الأذان والإقامة: عدّ تنازلي حتى الإقامة
-            v.setTextViewText(R.id.w_p_label, "حان وقت " + nx.name + " · أُذّن " + hhmm(nx.adhan));
-            v.setTextColor(R.id.w_p_label, C_PARTIAL);
+            m.note = "أُذّن " + hhmm(nx.adhan);
         } else if (ti.period.equals("night")) {
             // الفراغ بين العشاء والفجر: ترغيب في قيام الليل
-            int len = rday > 0 ? st.ramadanLength(ti.wirdDay) : 0;
-            String night = rday <= 0 ? "☾ قيام الليل"
-                    : rday + 1 > len ? "☾ ليلة العيد"
-                    : "☾ ليلة " + (rday + 1) + ((rday + 1) >= 21 && (rday + 1) % 2 == 1 ? " وترية ✨" : "");
-            v.setTextViewText(R.id.w_p_label, ahead >= ti.lastThird
-                    ? night + " · أنت في الثلث الأخير — قم ولو بركعتين"
-                    : night + " · الثلث الأخير " + hhmm(ti.lastThird));
-            v.setTextColor(R.id.w_p_label, C_PARTIAL);
+            int night = rday + 1;
+            String pre = rday <= 0 ? "" : night > len ? "ليلة العيد، "
+                    : "ليلة " + night + (night >= 21 && night % 2 == 1 ? " الوترية، " : "، ");
+            m.note = pre + (now >= ti.lastThird ? "أنت في الثلث الأخير" : "الثلث الأخير " + hhmm(ti.lastThird));
         } else if (rday > 0) {
-            v.setTextViewText(R.id.w_p_label, "☾ رمضان · اليوم " + rday + " من " + st.ramadanLength(ti.wirdDay));
-            v.setTextColor(R.id.w_p_label, C_PARTIAL);
-        } else {
-            v.setTextViewText(R.id.w_p_label, city.isEmpty() ? "الصلاة القادمة" : "الصلاة القادمة · " + city);
-            v.setTextColor(R.id.w_p_label, C_MUTED);
+            m.note = "رمضان، اليوم " + rday + " من " + len;
         }
-        v.setTextViewText(R.id.w_p_name, name);
-        v.setTextViewText(R.id.w_p_time, hhmm(at));
-        v.setViewVisibility(R.id.w_p_box, View.VISIBLE);
-        v.setTextViewText(R.id.w_p_cap, cap);
-        v.setChronometer(R.id.w_p_left, SystemClock.elapsedRealtime() + (at - now), "%s", true);
-        v.setChronometerCountDown(R.id.w_p_left, true);
-        long t = at - REFRESH_EARLY;
-        if (ti.period.equals("night") && ti.lastThird > ahead) t = Math.min(t, ti.lastThird - REFRESH_EARLY);
-        return t;
+    }
+
+    /** مدة بالعربية: «ساعة و9 دقائق» */
+    static String span(long mins) {
+        long h = mins / 60, x = mins % 60;
+        String a = h == 0 ? "" : h == 1 ? "ساعة" : h == 2 ? "ساعتين" : h + (h <= 10 ? " ساعات" : " ساعة");
+        String b = x == 0 ? "" : x == 1 ? "دقيقة" : x == 2 ? "دقيقتين" : x + (x <= 10 ? " دقائق" : " دقيقة");
+        return a.isEmpty() ? b : b.isEmpty() ? a : a + " و" + b;
     }
 
     static String hhmm(long ms) {
@@ -138,58 +131,28 @@ public class WirdiWidget extends AppWidgetProvider {
         return String.format(Locale.US, "%02d:%02d", c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE));
     }
 
-    // ———— إحصائيات الأوراد ————
-    private static void renderStats(RemoteViews v, WirdiStore st, WirdiStore.TimeInfo ti) {
-        if (!st.hasMeta()) {
-            v.setProgressBar(R.id.w_ring, 100, 0, false);
-            v.setTextViewText(R.id.w_pct, "");
-            for (int id : ITEMS) v.setViewVisibility(id, View.INVISIBLE);
-            return;
-        }
-        int pct = (int) Math.round(st.dayPercent() * 100);
-        v.setProgressBar(R.id.w_ring, 100, pct, false);
-        v.setTextViewText(R.id.w_pct, pct + "%");
-
+    // ———— الأوراد: ما ذُكر وما بقي ————
+    private static void wirds(WidgetArt.Model m, WirdiStore st, WirdiStore.TimeInfo ti) {
         String per = ti.period;
-        for (int i = 0; i < CHIPS.length; i++) {
-            if (i >= st.wirds.size()) {
-                v.setViewVisibility(ITEMS[i], View.INVISIBLE);
-                continue;
-            }
-            JSONObject w = st.wirds.get(i);
-            String name = w.optString("short", w.optString("title"));
+        for (JSONObject w : st.wirds) {
             String wp = w.optString("period");
-            boolean done = st.isDone(w);
-            boolean started = st.fraction(w) > 0;
             // فات وقته: الصباح بعد العصر، والمساء بعد العشاء
-            boolean missed = !done && ((wp.equals("morning") && !per.equals("morning"))
-                    || (wp.equals("evening") && per.equals("night")));
-            boolean due = wp.equals("day") || wp.equals(per) || missed;
-
-            int dot, color;
-            if (done) { dot = R.drawable.dot_done; color = C_DONE; }
-            else if (missed) { dot = R.drawable.dot_missed; color = C_MISSED; }
-            else if (started) { dot = R.drawable.dot_partial; color = C_PARTIAL; }
-            else { dot = R.drawable.dot_todo; color = due ? C_TEXT : C_MUTED; }
-
-            v.setViewVisibility(ITEMS[i], View.VISIBLE);
-            v.setImageViewResource(DOTS[i], dot);
-            v.setTextViewText(CHIPS[i], name);
-            v.setTextColor(CHIPS[i], color);
+            boolean missed = (wp.equals("morning") && !per.equals("morning")) || (wp.equals("evening") && per.equals("night"));
+            WidgetArt.State s = st.isDone(w) ? WidgetArt.State.DONE
+                    : missed ? WidgetArt.State.MISSED
+                    : st.fraction(w) > 0 ? WidgetArt.State.PARTIAL
+                    : wp.equals("day") || wp.equals(per) ? WidgetArt.State.TODO : WidgetArt.State.LATER;
+            m.items.add(new WidgetArt.Item(w.optString("short", w.optString("title")), s));
         }
     }
 
-    // ———— التحديث التلقائي: عند الصلاة القادمة، وبداية المساء (١٥:٠٠)، واليوم الجديد (٣:٠٠) ————
-    // ———— التحديث التلقائي عند حدود الفترات (الفجر، العصر، العشاء) وعند كل صلاة ————
-    private static void scheduleRefresh(Context ctx, WirdiStore st, long prayerAt) {
-        long now = System.currentTimeMillis();
-        long t = prayerAt;
-        for (int add = 0; add < 2; add++) {
-            for (long b : st.dayTimes(WirdiStore.startOfDay(now, add))) {
-                if (b - REFRESH_EARLY > now) t = Math.min(t, b - REFRESH_EARLY);
-            }
-        }
-        if (t != Long.MAX_VALUE) PrayerAlarms.setExact(ctx, t, refreshIntent(ctx));
+    /** العدّ بالدقائق: تحديث عند كل دقيقة، دون إيقاظ الهاتف (RTC لا RTC_WAKEUP) فلا يستهلك البطارية والشاشة مطفأة */
+    private static void scheduleTick(Context ctx, long now) {
+        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        long t = (now / 60000 + 1) * 60000;
+        if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) am.set(AlarmManager.RTC, t, refreshIntent(ctx));
+        else am.setExact(AlarmManager.RTC, t, refreshIntent(ctx));
     }
 
     private static PendingIntent refreshIntent(Context ctx) {
