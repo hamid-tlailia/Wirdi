@@ -15,8 +15,8 @@ android {
         applicationId "com.wirdi.app"
         minSdk 24
         targetSdk 34
-        versionCode 17
-        versionName "1.16"
+        versionCode 18
+        versionName "1.17"
     }
 
     signingConfigs {
@@ -59,7 +59,7 @@ android {
 // نسخ تطبيق الويب (من جذر المستودع) داخل التطبيق
 def syncWeb = tasks.register("syncWeb", Sync) {
     from(rootProject.file("..")) {
-        include "index.html", "styles.css", "app.js", "data.js", "prayer.js", "qibla.js", "ramadan.js", "reader.js", "quran-data.js", "icons/**", "fonts/**"
+        include "index.html", "styles.css", "app.js", "data.js", "prayer.js", "qibla.js", "ramadan.js", "reader.js", "widget.js", "quran-data.js", "icons/**", "fonts/**"
     }
     into "$buildDir/generated/webAssets/www"
 }

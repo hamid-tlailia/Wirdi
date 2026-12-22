@@ -46,11 +46,29 @@ public class WidgetTest {
                 + "},'settings':{'prayer':{'method':'qatar','lat':25.2285,'lng':51.531}" + ramadan + "}}");
         long now = new SimpleDateFormat("yyyy-MM-dd HH:mm").parse(when).getTime();
         WidgetArt.Model m = WirdiWidget.model(new WirdiStore(ctx), now);
-        Bitmap b = WidgetArt.draw(ctx, m, w, h, 2.5f);
-        File dir = new File("build/widget");
-        dir.mkdirs();
-        try (FileOutputStream o = new FileOutputStream(new File(dir, file + ".png"))) { b.compress(Bitmap.CompressFormat.PNG, 100, o); }
+        png(file, WidgetArt.draw(ctx, m, "cream", "none", w, h, 2.5f));
         return m;
+    }
+
+    private static void png(String file, Bitmap b) throws Exception {
+        File f = new File("build/widget", file + ".png");
+        f.getParentFile().mkdirs();
+        try (FileOutputStream o = new FileOutputStream(f)) { b.compress(Bitmap.CompressFormat.PNG, 100, o); }
+    }
+
+    @Test
+    public void looks() throws Exception {
+        WidgetArt.Model m = shot("afternoon", "2026-12-22 15:40", "'salawat_am':D,'tahlil':D,'tasbih':D,'istighfar':{'s':0,'c':4,'done':false}",
+                "," + w("quran", "القرآن", "day"), "", 370, 200);
+        for (String t : new String[]{"cream", "night", "black", "emerald", "wine", "iznik"})
+            for (String o : new String[]{"none", "girih", "hex", "floral", "mosque", "arches", "sky"})
+                png("looks/" + t + "-" + o, WidgetArt.draw(ctx, m, t, o, 370, 200, 2.5f));
+        // التلقائي: كريمي نهارًا، ليلي بعد المغرب
+        WirdiStore st = new WirdiStore(ctx);
+        SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd HH:mm");
+        assertEquals("cream", WirdiWidget.look(st, f.parse("2026-12-22 12:00").getTime(), "auto")[0]);
+        assertEquals("night", WirdiWidget.look(st, f.parse("2026-12-22 17:00").getTime(), "auto")[0]);
+        assertEquals("night", WirdiWidget.look(st, f.parse("2026-12-22 03:00").getTime(), "auto")[0]);
     }
 
     @Test

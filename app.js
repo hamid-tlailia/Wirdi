@@ -788,6 +788,7 @@ function bind() {
   $("#open-qibla").onclick = () => { showSheet("#qibla"); Qibla.start(); };
   $("#ramadan-card").onclick = () => Ramadan.open();
   Reader.bind();
+  WidgetLook.bind();
   $("#rd-goto").innerHTML = icon("book");
   $("#rd-pos").onclick = () => { $("#rd-jump").hidden = true; openQuranPos(); };
   Ramadan.bind();

@@ -190,6 +190,19 @@
   </section>
 
   <!-- ===== رمضان ===== -->
+  <section id="widget-look" class="sheet widget-look" hidden aria-modal="true" role="dialog">
+    <header class="sheet-head">
+      <button class="icon-btn" data-close aria-label="رجوع"></button>
+      <div class="sheet-title"><h2>شكل الويدجت</h2><p>يتغيّر على شاشتك فور الاختيار</p></div>
+      <span class="icon-btn ghosted"></span>
+    </header>
+    <div class="wl-stage"><img id="wl-preview" alt="معاينة الويدجت" width="370" height="200"></div>
+    <h3 class="wl-h">الألوان</h3>
+    <div class="wl-grid" id="wl-themes"></div>
+    <h3 class="wl-h">الزخرفة</h3>
+    <div class="wl-grid" id="wl-ornaments"></div>
+  </section>
+
   <section id="ramadan" class="sheet ramadan" hidden aria-modal="true" role="dialog">
     <header class="sheet-head">
       <button class="icon-btn" data-close aria-label="رجوع"></button>
@@ -311,6 +324,11 @@
         <button class="btn gold wide" id="install-btn-2" hidden>تثبيت التطبيق الآن</button>
       </div>
 
+      <div class="set-group" id="widget-group" hidden>
+        <h4>الويدجت</h4>
+        <button class="btn gold wide" id="open-widget-look">تغيير الألوان والزخرفة</button>
+      </div>
+
       <div class="set-group">
         <h4>رمضان</h4>
         <label class="field"><span>معاينة وضع رمضان الآن</span><input type="checkbox" id="set-rpreview" class="switch"></label>
@@ -343,6 +361,7 @@
   <script src="qibla.js"></script>
   <script src="ramadan.js"></script>
   <script src="reader.js"></script>
+  <script src="widget.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

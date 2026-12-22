@@ -258,6 +258,13 @@ final class WirdiStore {
         }
     }
 
+    /** شكل الويدجت المختار من التطبيق: theme أو ornament */
+    String widgetLook(String key, String def) {
+        JSONObject s = state.optJSONObject("settings");
+        JSONObject w = s == null ? null : s.optJSONObject("widget");
+        return w == null ? def : w.optString(key, def);
+    }
+
     JSONObject prayerSettings() {
         JSONObject s = state.optJSONObject("settings");
         return s == null ? null : s.optJSONObject("prayer");

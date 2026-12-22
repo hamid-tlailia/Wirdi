@@ -7,6 +7,7 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.os.Build;
 import android.os.Bundle;
 import android.widget.RemoteViews;
@@ -60,6 +61,7 @@ public class WirdiWidget extends AppWidgetProvider {
         long now = System.currentTimeMillis();
         WidgetArt.Model m = model(st, now);
         float density = ctx.getResources().getDisplayMetrics().density;
+        String[] look = look(st, now, st.widgetLook("theme", "cream"));
         for (int id : ids) {
             Bundle o = mgr.getAppWidgetOptions(id);
             // في الوضع الطولي: أقل عرض مع أكبر ارتفاع
@@ -67,12 +69,28 @@ public class WirdiWidget extends AppWidgetProvider {
             int h = o == null ? 0 : o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
             if (w <= 0 || h <= 0) { w = 370; h = 200; }
             RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget);
-            v.setImageViewBitmap(R.id.w_img, WidgetArt.draw(ctx, m, w, h, density));
+            v.setImageViewBitmap(R.id.w_img, WidgetArt.draw(ctx, m, look[0], look[1], w, h, density));
             v.setContentDescription(R.id.w_img, m.describe());
             v.setOnClickPendingIntent(R.id.w_root, openApp(ctx));
             mgr.updateAppWidget(id, v);
         }
         scheduleTick(ctx, now);
+    }
+
+    /** {الألوان، الزخرفة}؛ «auto»: كريمي من الفجر إلى المغرب، وليلي بعده */
+    static String[] look(WirdiStore st, long now, String theme) {
+        if (theme.equals("auto")) {
+            long[] t = st.dayTimes(WirdiStore.startOfDay(now, 0));
+            theme = now >= t[0] && now < t[2] ? "cream" : "night";
+        }
+        return new String[]{theme, st.widgetLook("ornament", "none")};
+    }
+
+    /** معاينة داخل التطبيق بأوراد المستخدم وصلاته الحالية */
+    static Bitmap preview(Context ctx, String theme, String ornament, float density) {
+        WirdiStore st = new WirdiStore(ctx);
+        long now = System.currentTimeMillis();
+        return WidgetArt.draw(ctx, model(st, now), look(st, now, theme)[0], ornament, 370, 200, density);
     }
 
     /** ما يعرضه الويدجت في لحظة معيّنة */

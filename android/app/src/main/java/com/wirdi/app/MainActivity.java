@@ -283,6 +283,15 @@ public class MainActivity extends Activity {
             }
         }
 
+        /** صورة الويدجت بالشكل المطلوب (data URL) */
+        @JavascriptInterface
+        public String widgetPreview(String theme, String ornament, double scale) {
+            java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+            WirdiWidget.preview(MainActivity.this, theme, ornament, (float) Math.max(.5, Math.min(3, scale)))
+                    .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o);
+            return "data:image/png;base64," + android.util.Base64.encodeToString(o.toByteArray(), android.util.Base64.NO_WRAP);
+        }
+
         @JavascriptInterface
         public void scheduleAlarms() {
             PrayerAlarms.schedule(MainActivity.this);
